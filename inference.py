@@ -7,7 +7,10 @@ from prometheus_client import Counter, Histogram, Gauge, generate_latest, CONTEN
 from starlette.responses import Response
 import psutil
 
-MODEL_PATH = "models/models.pkl"
+from typing import Annotated
+from pydantic import BaseModel, Field
+
+MODEL_PATH = "models/model.pkl"
 model = joblib.load(MODEL_PATH)
 
 app = FastAPI(title="Heart Disease Inference API")
@@ -20,11 +23,16 @@ cpu_usage_percent = Gauge("cpu_usage_percent", "CPU usage percent")
 memory_usage_percent = Gauge("memory_usage_percent", "Memory usage percent")
 
 class InferenceRequest(BaseModel):
-    features: conlist(float, min_length=14, max_length=14)
+    features: Annotated[list[float], Field(min_length=13, max_length=13)]
 
 @app.get("/health")
 def health():
     return {"status": "ok"}
+
+@app.get("/trigger_error")
+def trigger_error():
+    model_invocation_errors_total.inc()
+    raise HTTPException(status_code=500, detail="Intentional error for alert testing")
 
 @app.post("/predict")
 def predict(req: InferenceRequest):
